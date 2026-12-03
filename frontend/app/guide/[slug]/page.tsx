@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import AdBanner from "@/components/AdBanner";
-import ProductRecommendation, { matchProducts } from "@/components/ProductRecommendation";
+import ProductRecommendation, { matchProducts, COUPANG_REPLACED_BY_PROMO } from "@/components/ProductRecommendation";
 import SaveButton from "@/components/SaveButton";
 import { getAffiliateProducts, getGuide } from "@/lib/api";
 import GuideThumb from "@/components/GuideThumb";
@@ -182,7 +182,7 @@ export default async function GuideDetailPage({ params }: Props) {
         <div className="mt-6 flex flex-col gap-4">
           {/* 상품 추천은 텍스트 위주라 그 아래가 허전해 보여서, 매칭 여부와 상관없이
               광고는 항상 유지하고 상품 추천은 있을 때만 위에 추가로 보여줌 */}
-          {matchedProducts.length > 0 && <ProductRecommendation products={matchedProducts} />}
+          {(COUPANG_REPLACED_BY_PROMO || matchedProducts.length > 0) && <ProductRecommendation products={matchedProducts} />}
           <AdBanner dataAdSlot="6819394440" />
         </div>
       </main>

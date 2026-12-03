@@ -3,7 +3,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import AdBanner from "@/components/AdBanner";
-import ProductRecommendation, { matchProducts } from "@/components/ProductRecommendation";
+import ProductRecommendation, { matchProducts, COUPANG_REPLACED_BY_PROMO } from "@/components/ProductRecommendation";
 import { getAffiliateProducts, getMagazine, getMagazinePost } from "@/lib/api";
 import SideRail from "@/components/SideRail";
 
@@ -102,7 +102,7 @@ export default async function MagazinePostPage({ params }: Props) {
         </div>
 
         <div className="mt-6 flex flex-col gap-4">
-          {matchedProducts.length > 0 && <ProductRecommendation products={matchedProducts} />}
+          {(COUPANG_REPLACED_BY_PROMO || matchedProducts.length > 0) && <ProductRecommendation products={matchedProducts} />}
           <AdBanner dataAdSlot="6819394440" />
         </div>
       </main>

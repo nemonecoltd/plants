@@ -18,7 +18,26 @@ export function matchProducts(
   return scored.slice(0, limit).map((s) => s.product);
 }
 
+// 쿠팡 파트너스 자리를 잠시 산타 칭찬카드 홍보로 대체한다(2026-12-04). 쿠팡으로 되돌리려면 false로 바꾸면 끝 —
+// 상품 매칭·쿠팡 렌더 코드는 그대로 남겨 두었다. true인 동안은 매칭 여부와 관계없이 이 자리에 홍보가 항상 보인다.
+export const COUPANG_REPLACED_BY_PROMO = true;
+
 export default function ProductRecommendation({ products }: { products: AffiliateProduct[] }) {
+  if (COUPANG_REPLACED_BY_PROMO) {
+    return (
+      <div className="bg-white rounded-lg border border-gray-200 p-4">
+        <a
+          href="https://santa.nemoneai.com/?utm_source=plants&utm_medium=slot&utm_campaign=free_card"
+          target="_blank"
+          rel="noopener"
+          className="flex items-center gap-3 px-4 py-3 rounded-lg bg-plant-secondary/10 text-plant-primary text-sm font-medium no-underline hover:bg-plant-secondary/20 transition-colors"
+        >
+          <span className="flex-1">[무료] 산타의 칭찬카드를 무료로 나눠드립니다</span>
+          <span aria-hidden>→</span>
+        </a>
+      </div>
+    );
+  }
   if (products.length === 0) return null;
 
   return (
