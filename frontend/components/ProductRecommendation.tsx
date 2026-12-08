@@ -1,4 +1,5 @@
 import type { AffiliateProduct } from "@/lib/api";
+import SantaPromoAB from "@/components/SantaPromoAB";
 
 // 태그 체계가 완전히 정형화돼 있지 않아(예: "화분관리" vs "화분 관리") 정확한
 // 일치 대신 부분일치 점수로 가장 관련 있는 상품 1~2개를 고른다.
@@ -26,15 +27,13 @@ export default function ProductRecommendation({ products }: { products: Affiliat
   if (COUPANG_REPLACED_BY_PROMO) {
     return (
       <div className="bg-white rounded-lg border border-gray-200 p-4">
-        <a
-          href="https://santa.nemoneai.com/?utm_source=plant&utm_medium=internal&utm_campaign=xmas_promo&utm_content=v2"
-          target="_blank"
-          rel="noopener"
+        <SantaPromoAB
+          source="plant"
+          texts={{ v1: '올해 수고한 당신, 산타에게 칭찬받아 보세요', v2: '산타에게 사연 보내면 진짜 답장이 와요 · 첫 통 무료' }}
           className="flex items-center gap-3 px-4 py-3 rounded-lg bg-plant-secondary/10 text-plant-primary text-sm font-medium no-underline hover:bg-plant-secondary/20 transition-colors"
-        >
-          <span className="flex-1">산타에게 사연 보내면 진짜 답장이 와요 · 첫 통 무료</span>
-          <span aria-hidden>→</span>
-        </a>
+          textClassName="flex-1"
+          arrowClassName=""
+        />
       </div>
     );
   }
