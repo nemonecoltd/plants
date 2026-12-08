@@ -27,12 +27,12 @@ export default function ProductRecommendation({ products }: { products: Affiliat
     return (
       <div className="bg-white rounded-lg border border-gray-200 p-4">
         <a
-          href="https://santa.nemoneai.com/?utm_source=plants&utm_medium=slot&utm_campaign=free_card"
+          href="https://santa.nemoneai.com/?utm_source=plant&utm_medium=internal&utm_campaign=xmas_promo&utm_content=v2"
           target="_blank"
           rel="noopener"
           className="flex items-center gap-3 px-4 py-3 rounded-lg bg-plant-secondary/10 text-plant-primary text-sm font-medium no-underline hover:bg-plant-secondary/20 transition-colors"
         >
-          <span className="flex-1">[무료] 산타의 칭찬카드를 무료로 나눠드립니다</span>
+          <span className="flex-1">산타에게 사연 보내면 진짜 답장이 와요 · 첫 통 무료</span>
           <span aria-hidden>→</span>
         </a>
       </div>
