@@ -1,5 +1,6 @@
 "use client";
 
+import { meFetch } from "@/lib/meFetch";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { useAuth } from "@/components/AuthProvider";
@@ -61,8 +62,8 @@ export default function MyGardenPage() {
     try {
       // 저장 목록과 진단 기록은 서로 독립이라 한쪽이 실패해도 나머지는 보여준다
       const [gardenRes, diagRes] = await Promise.allSettled([
-        fetch(`/api/me/garden?user_id=${uid}`),
-        fetch(`/api/me/diagnoses?user_id=${uid}`),
+        meFetch(`/api/me/garden?user_id=${uid}`),
+        meFetch(`/api/me/diagnoses?user_id=${uid}`),
       ]);
       if (gardenRes.status === "fulfilled" && gardenRes.value.ok) {
         setGarden(await gardenRes.value.json());
@@ -82,7 +83,7 @@ export default function MyGardenPage() {
       if (!user) return;
       const before = diagnoses;
       setDiagnoses((list) => list.map((d) => (d.id === id ? { ...d, is_public: next } : d)));
-      const res = await fetch(`/api/me/diagnoses/${id}/visibility`, {
+      const res = await meFetch(`/api/me/diagnoses/${id}/visibility`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ user_id: user.id, is_public: next }),
@@ -98,8 +99,7 @@ export default function MyGardenPage() {
       // 낙관적 제거 — 실패하면 되돌린다
       const before = diagnoses;
       setDiagnoses((list) => list.filter((d) => d.id !== id));
-      const res = await fetch(
-        `/api/me/diagnoses/${id}?user_id=${encodeURIComponent(user.id)}`,
+      const res = await meFetch(`/api/me/diagnoses/${id}?user_id=${encodeURIComponent(user.id)}`,
         { method: "DELETE" }
       );
       if (!res.ok) setDiagnoses(before);

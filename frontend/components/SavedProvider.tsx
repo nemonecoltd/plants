@@ -1,5 +1,6 @@
 "use client";
 
+import { meFetch } from "@/lib/meFetch";
 import { createContext, useCallback, useContext, useEffect, useState } from "react";
 import { useAuth } from "@/components/AuthProvider";
 
@@ -31,7 +32,7 @@ export function SavedProvider({ children }: { children: React.ReactNode }) {
     let cancelled = false;
     (async () => {
       try {
-        const res = await fetch(`/api/me/saved-slugs?user_id=${encodeURIComponent(user.id)}`);
+        const res = await meFetch(`/api/me/saved-slugs?user_id=${encodeURIComponent(user.id)}`);
         if (!res.ok) return;
         const data = await res.json();
         if (cancelled) return;
@@ -67,7 +68,7 @@ export function SavedProvider({ children }: { children: React.ReactNode }) {
 
       try {
         const endpoint = kind === "plant" ? "saved-plants" : "saved-guides";
-        const res = await fetch(`/api/me/${endpoint}/toggle`, {
+        const res = await meFetch(`/api/me/${endpoint}/toggle`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ user_id: user.id, slug }),

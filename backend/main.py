@@ -717,12 +717,57 @@ def admin_delete_plant(slug: str):
         db.close()
 
 
+# ── 로그인 사용자 확인 ────────────────────────────────────────────────────────
+# 2026-12-14: 예전에는 클라이언트가 넘긴 user_id를 그대로 믿어서, 남의 UUID만 알면 진단 기록을 보거나 지우고
+# 하루 진단 한도도 user_id를 바꿔 우회할 수 있었다(12/13 외부 스캔에서 확인). 이제 /api/me/* 는
+# Authorization: Bearer <Supabase access token>으로 사용자를 확인하고, 요청 본문·쿼리의 user_id는 무시한다.
+_SUPABASE_URL = (os.environ.get("SUPABASE_URL") or os.environ.get("NEXT_PUBLIC_SUPABASE_URL") or "").rstrip("/")
+_SUPABASE_ANON_KEY = os.environ.get("SUPABASE_ANON_KEY") or os.environ.get("NEXT_PUBLIC_SUPABASE_ANON_KEY") or ""
+_TOKEN_CACHE: dict = {}          # token -> (user_id, 만료 시각) — 같은 화면의 연속 요청마다 Supabase를 부르지 않게
+_TOKEN_CACHE_TTL = 300
+_TOKEN_CACHE_MAX = 2000
+_token_lock = threading.Lock()
+
+
+def current_user_id(authorization: Optional[str] = Header(None)) -> str:
+    if not authorization or not authorization.lower().startswith("bearer "):
+        raise HTTPException(status_code=401, detail="로그인이 필요합니다.")
+    token = authorization[7:].strip()
+    if not token or len(token) > 4096:
+        raise HTTPException(status_code=401, detail="로그인이 필요합니다.")
+    now = datetime.now(timezone.utc).timestamp()
+    with _token_lock:
+        hit = _TOKEN_CACHE.get(token)
+        if hit and hit[1] > now:
+            return hit[0]
+    if not _SUPABASE_URL or not _SUPABASE_ANON_KEY:
+        raise HTTPException(status_code=503, detail="로그인 확인을 할 수 없어요. 잠시 후 다시 시도해 주세요.")
+    try:
+        r = requests.get(
+            f"{_SUPABASE_URL}/auth/v1/user",
+            headers={"apikey": _SUPABASE_ANON_KEY, "Authorization": f"Bearer {token}"},
+            timeout=5,
+        )
+    except requests.RequestException:
+        raise HTTPException(status_code=503, detail="로그인 확인을 할 수 없어요. 잠시 후 다시 시도해 주세요.")
+    if r.status_code != 200:
+        raise HTTPException(status_code=401, detail="로그인이 필요합니다.")
+    uid = (r.json() or {}).get("id")
+    if not uid:
+        raise HTTPException(status_code=401, detail="로그인이 필요합니다.")
+    with _token_lock:
+        if len(_TOKEN_CACHE) >= _TOKEN_CACHE_MAX:
+            for k in [k for k, v in _TOKEN_CACHE.items() if v[1] <= now] or list(_TOKEN_CACHE)[: _TOKEN_CACHE_MAX // 2]:
+                _TOKEN_CACHE.pop(k, None)
+        _TOKEN_CACHE[token] = (uid, now + _TOKEN_CACHE_TTL)
+    return uid
+
+
 # ── 마이가든 ──────────────────────────────────────────────────────────────────
-# user_id는 Supabase auth.users의 UUID를 클라이언트가 그대로 넘긴다(matmatch/now와 동일 패턴).
-# 저장 목록은 민감정보가 아니고 기존 서비스들도 같은 방식이라 일관성을 위해 맞췄다.
+# 사용자는 current_user_id(로그인 토큰)로만 정한다. user_id 필드는 옛 화면 호환용으로 받아도 쓰지 않는다.
 
 class SaveRequest(BaseModel):
-    user_id: str
+    user_id: Optional[str] = None
     slug: str
 
 
@@ -752,17 +797,17 @@ def _toggle_save(table: str, slug_column: str, user_id: str, slug: str) -> bool:
 
 
 @app.post("/api/me/saved-plants/toggle")
-def toggle_saved_plant(req: SaveRequest):
-    return {"saved": _toggle_save("saved_plants", "plant_slug", req.user_id, req.slug)}
+def toggle_saved_plant(req: SaveRequest, user_id: str = Depends(current_user_id)):
+    return {"saved": _toggle_save("saved_plants", "plant_slug", user_id, req.slug)}
 
 
 @app.post("/api/me/saved-guides/toggle")
-def toggle_saved_guide(req: SaveRequest):
-    return {"saved": _toggle_save("saved_guides", "guide_slug", req.user_id, req.slug)}
+def toggle_saved_guide(req: SaveRequest, user_id: str = Depends(current_user_id)):
+    return {"saved": _toggle_save("saved_guides", "guide_slug", user_id, req.slug)}
 
 
 @app.get("/api/me/saved-slugs")
-def list_saved_slugs(user_id: str):
+def list_saved_slugs(user_id: str = Depends(current_user_id)):
     """카드/상세페이지의 하트 상태를 한 번에 칠하기 위한 가벼운 응답(슬러그 목록만)."""
     db = SessionLocal()
     try:
@@ -778,7 +823,7 @@ def list_saved_slugs(user_id: str):
 
 
 @app.get("/api/me/garden")
-def get_my_garden(user_id: str):
+def get_my_garden(user_id: str = Depends(current_user_id)):
     """마이가든 화면 한 번에 채우기 — 저장한 식물/가드닝팁 + 이번 달 알림.
 
     알림은 별도 테이블 없이 저장한 식물의 bloom_months/planting_months와 현재 월을
@@ -1052,12 +1097,12 @@ def get_public_diagnosis(diagnosis_id: int):
 
 
 class DiagnosisVisibilityRequest(BaseModel):
-    user_id: str
+    user_id: Optional[str] = None   # 옛 화면 호환용 — 쓰지 않는다
     is_public: bool
 
 
 @app.patch("/api/me/diagnoses/{diagnosis_id}/visibility")
-def update_diagnosis_visibility(diagnosis_id: int, req: DiagnosisVisibilityRequest):
+def update_diagnosis_visibility(diagnosis_id: int, req: DiagnosisVisibilityRequest, user_id: str = Depends(current_user_id)):
     """공개 피드에 내 진단을 올릴지 내릴지 — 본인 기록만 바꿀 수 있다."""
     db = SessionLocal()
     try:
@@ -1066,7 +1111,7 @@ def update_diagnosis_visibility(diagnosis_id: int, req: DiagnosisVisibilityReque
                 "UPDATE plant_diagnoses SET is_public = :pub "
                 "WHERE id = :id AND user_id = :uid RETURNING id"
             ),
-            {"pub": req.is_public, "id": diagnosis_id, "uid": req.user_id},
+            {"pub": req.is_public, "id": diagnosis_id, "uid": user_id},
         ).first()
         if not row:
             raise HTTPException(status_code=404, detail="진단 기록을 찾을 수 없습니다.")
@@ -1077,7 +1122,7 @@ def update_diagnosis_visibility(diagnosis_id: int, req: DiagnosisVisibilityReque
 
 
 @app.get("/api/me/diagnoses")
-def list_diagnoses(user_id: str):
+def list_diagnoses(user_id: str = Depends(current_user_id)):
     """마이가든의 'AI 진단' 탭 — 내 진단 기록(최신순) + 오늘 남은 횟수."""
     db = SessionLocal()
     try:
@@ -1100,9 +1145,7 @@ def list_diagnoses(user_id: str):
 
 
 @app.post("/api/me/diagnose")
-async def create_diagnosis(user_id: str = Form(...), file: UploadFile = File(...)):
-    if not user_id.strip():
-        raise HTTPException(status_code=400, detail="로그인이 필요합니다.")
+async def create_diagnosis(file: UploadFile = File(...), user_id: str = Depends(current_user_id)):
 
     raw = await file.read()
     if not raw:
@@ -1180,7 +1223,7 @@ async def create_diagnosis(user_id: str = Form(...), file: UploadFile = File(...
 
 
 @app.delete("/api/me/diagnoses/{diagnosis_id}")
-def delete_diagnosis(diagnosis_id: int, user_id: str):
+def delete_diagnosis(diagnosis_id: int, user_id: str = Depends(current_user_id)):
     """내 기록만 지울 수 있게 user_id를 조건에 함께 넣는다(남의 id를 넣어도 0건 삭제)."""
     db = SessionLocal()
     try:

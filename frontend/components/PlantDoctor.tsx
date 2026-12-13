@@ -1,5 +1,6 @@
 "use client";
 
+import { meFetch } from "@/lib/meFetch";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useAuth } from "@/components/AuthProvider";
@@ -46,7 +47,7 @@ export default function PlantDoctor() {
     let cancelled = false;
     void (async () => {
       try {
-        const res = await fetch(`/api/me/diagnoses?user_id=${encodeURIComponent(user.id)}`);
+        const res = await meFetch(`/api/me/diagnoses?user_id=${encodeURIComponent(user.id)}`);
         if (!res.ok || cancelled) return;
         const data = await res.json();
         setRemaining(data.remaining_today);
@@ -93,7 +94,7 @@ export default function PlantDoctor() {
         form.append("user_id", user.id);
         form.append("file", compressed, "plant.jpg");
 
-        const res = await fetch("/api/me/diagnose", { method: "POST", body: form });
+        const res = await meFetch("/api/me/diagnose", { method: "POST", body: form });
         const data = await res.json().catch(() => null);
         if (!res.ok) {
           setError(data?.detail ?? "진단에 실패했어요. 잠시 후 다시 시도해 주세요.");
